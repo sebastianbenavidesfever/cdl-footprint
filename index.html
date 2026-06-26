@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CDL WH Footprint</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+  /* HEADER */
+  header{padding:8px 16px;background:#161b27;border-bottom:1px solid #2d3748;display:flex;align-items:center;gap:12px;flex-shrink:0;flex-wrap:wrap}
+  .logo{font-size:12px;font-weight:700;color:#f97316;letter-spacing:2px}
+  .title{font-size:12px;color:#64748b}
+  .kpi-bar{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .kpi{background:#1e2535;border-radius:8px;padding:5px 12px;display:flex;flex-direction:column;align-items:center}
+  .kpi-val{font-size:15px;font-weight:700;line-height:1.2}
+  .kpi-lbl{font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-top:1px}
+  .kpi-cov{background:#1e2535;border:1px solid #f97316;border-radius:8px;padding:5px 14px;display:flex;flex-direction:column;min-width:150px}
+  .cov-row{display:flex;justify-content:space-between;align-items:baseline}
+  .cov-bar{width:100%;height:4px;background:#374151;border-radius:2px;margin-top:4px;overflow:hidden}
+  .cov-fill{height:100%;background:linear-gradient(90deg,#f97316,#fbbf24);border-radius:2px}
+
+  /* MAIN */
+  .main{display:flex;flex:1;overflow:hidden}
+  #map-container{flex:1;position:relative;background:#0d1420}
+  svg{width:100%;height:100%}
+
+  /* MAP */
+  .country{stroke:#1e2535;stroke-width:0.4;cursor:pointer;transition:stroke 0.15s}
+  .country:hover{stroke:#94a3b8;stroke-width:1}
+
+  /* SIDEBAR */
+  .sidebar{width:240px;background:#161b27;border-left:1px solid #2d3748;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+  .sb-section{padding:10px 12px;border-bottom:1px solid #2d3748;flex-shrink:0}
+  .sb-label{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:#475569;margin-bottom:7px}
+
+  .hub-row{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+  .hub-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+  .hub-name{font-size:11px;color:#cbd5e1;flex:1}
+  .hub-pct{font-size:10px;color:#64748b}
+
+  .filter-wrap{display:flex;flex-wrap:wrap;gap:4px}
+  .fbtn{padding:3px 8px;border-radius:12px;border:1px solid #374151;background:transparent;color:#94a3b8;font-size:9px;cursor:pointer;transition:all .15s}
+  .fbtn.active{background:#f97316;border-color:#f97316;color:#fff}
+  .fbtn:hover:not(.active){border-color:#f97316;color:#f97316}
+
+  .region-list{flex:1;overflow-y:auto}
+  .region-list::-webkit-scrollbar{width:3px}
+  .region-list::-webkit-scrollbar-thumb{background:#374151;border-radius:2px}
+
+  .rrow{padding:9px 12px;border-bottom:1px solid #1e2535;cursor:pointer;border-left:2px solid transparent;transition:background .15s}
+  .rrow:hover{background:#1e2535}
+  .rrow.active{border-left-color:#f97316;background:#1a2030}
+  .rrow-head{display:flex;justify-content:space-between;margin-bottom:3px}
+  .rrow-name{font-size:11px;font-weight:600;color:#e2e8f0}
+  .rrow-sessions{font-size:11px;color:#f97316;font-weight:600}
+  .rrow-tags{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:4px;align-items:center}
+  .tag{font-size:9px;padding:1px 5px;border-radius:10px}
+  .rrow-bar{height:3px;border-radius:2px;background:#2d3748;overflow:hidden;margin-top:2px}
+  .rbar-wh{height:100%;background:linear-gradient(90deg,#f97316,#fbbf24);border-radius:2px}
+
+  .country-drawer{display:none;background:#12171f;border-top:1px solid #1e2535}
+  .country-drawer.open{display:block}
+  .crow{display:flex;align-items:center;gap:6px;padding:5px 12px 5px 18px;border-bottom:1px solid #1a2030}
+  .crow:last-child{border-bottom:none}
+  .crow-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .crow-name{font-size:10px;color:#94a3b8;flex:1}
+  .crow-sessions{font-size:10px;color:#cbd5e1;font-weight:600;width:42px;text-align:right}
+  .crow-wh{font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px}
+  .chevron{font-size:9px;color:#475569;transition:transform .2s;display:inline-block}
+
+  /* TOOLTIP */
+  .tt{position:absolute;background:#1e2535;border:1px solid #374151;border-radius:8px;padding:10px 14px;pointer-events:none;font-size:12px;box-shadow:0 4px 20px rgba(0,0,0,.5);display:none;z-index:10;min-width:160px}
+  .tt-name{font-weight:700;font-size:13px;margin-bottom:5px}
+  .tt-row{display:flex;justify-content:space-between;gap:14px;margin-top:3px}
+  .tt-lbl{color:#64748b;font-size:10px}
+  .tt-val{color:#e2e8f0;font-weight:600;font-size:10px}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">CDL</span>
+  <span class="title">Warehouse Footprint — Last 12 Months</span>
+  <div class="kpi-bar">
+    <div class="kpi"><div class="kpi-val" id="kSessions" style="color:#f97316"></div><div class="kpi-lbl">Total Sessions</div></div>
+    <div class="kpi"><div class="kpi-val" id="kCountries" style="color:#3b82f6"></div><div class="kpi-lbl">Active Countries</div></div>
+    <div class="kpi"><div class="kpi-val" id="kHubs" style="color:#10b981"></div><div class="kpi-lbl">WH Hubs</div></div>
+    <div class="kpi-cov">
+      <div class="cov-row">
+        <span style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:1px">WH Coverage</span>
+        <span class="kpi-val" id="kCoverage" style="color:#f97316;font-size:18px"></span>
+      </div>
+      <div style="font-size:9px;color:#94a3b8;margin-top:1px">of sessions shipped from a WH</div>
+      <div class="cov-bar"><div class="cov-fill" id="covFill"></div></div>
+    </div>
+  </div>
+</header>
+
+<div class="main">
+  <div id="map-container">
+    <svg id="map"></svg>
+    <div class="tt" id="tt"></div>
+  </div>
+  <div class="sidebar">
+    <div class="sb-section">
+      <div class="sb-label">Hubs</div>
+      <div id="hubList"></div>
+    </div>
+    <div class="sb-section" style="cursor:pointer;user-select:none" onclick="toggleOpportunity()">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div class="sb-label" style="margin-bottom:0">🎯 WH Opportunity</div>
+        <span style="font-size:9px;color:#ef4444;font-weight:600" id="oppChev">▶ show</span>
+      </div>
+      <div id="oppDrawer" style="display:block;margin-top:8px">
+        <div style="font-size:9px;color:#64748b;margin-bottom:6px">Top countries without WH by sessions</div>
+        <div id="oppList"></div>
+      </div>
+    </div>
+    <div class="sb-section">
+      <div class="sb-label" style="margin-bottom:6px">Filter by Region</div>
+      <div class="filter-wrap" id="filterWrap"></div>
+    </div>
+    <div class="region-list" id="regionList"></div>
+  </div>
+</div>
+
+<script>
+const DATA = [
+  {country:"United States",region:"North America",whs:true,wh:"KNX",lat:37.09,lng:-95.71,sessions:10012,venues:4969},
+  {country:"Germany",region:"DACH",whs:true,wh:"MAD",lat:51.17,lng:10.45,sessions:4615,venues:2165},
+  {country:"France",region:"French Speaking Europe",whs:true,wh:"MAD",lat:46.23,lng:2.21,sessions:2879,venues:1434},
+  {country:"Spain",region:"Southern Europe",whs:true,wh:"MAD",lat:40.46,lng:-3.75,sessions:2850,venues:1315},
+  {country:"Italy",region:"Southern Europe",whs:true,wh:"MAD",lat:41.87,lng:12.57,sessions:2640,venues:1094},
+  {country:"Canada",region:"North America",whs:true,wh:"CAN",lat:56.13,lng:-106.35,sessions:2073,venues:1029},
+  {country:"United Kingdom",region:"UK & Ireland",whs:false,wh:"N/A",lat:55.38,lng:-3.44,sessions:1823,venues:875},
+  {country:"Brazil",region:"LATAM",whs:true,wh:"UY",lat:-14.24,lng:-51.93,sessions:1535,venues:671},
+  {country:"Australia",region:"Oceania",whs:false,wh:"N/A",lat:-25.27,lng:133.78,sessions:1362,venues:671},
+  {country:"Mexico",region:"LATAM",whs:false,wh:"N/A",lat:23.63,lng:-102.55,sessions:729,venues:371},
+  {country:"Netherlands",region:"Nordics & Benelux",whs:true,wh:"MAD",lat:52.13,lng:5.29,sessions:617,venues:297},
+  {country:"Japan",region:"Asia",whs:false,wh:"N/A",lat:36.20,lng:138.25,sessions:537,venues:258},
+  {country:"Argentina",region:"LATAM",whs:true,wh:"UY",lat:-38.42,lng:-63.62,sessions:500,venues:245},
+  {country:"Austria",region:"DACH",whs:true,wh:"MAD",lat:47.52,lng:14.55,sessions:495,venues:232},
+  {country:"Colombia",region:"LATAM",whs:true,wh:"UY",lat:4.57,lng:-74.30,sessions:489,venues:245},
+  {country:"Belgium",region:"French Speaking Europe",whs:true,wh:"MAD",lat:50.50,lng:4.47,sessions:447,venues:218},
+  {country:"India",region:"Asia",whs:false,wh:"N/A",lat:20.59,lng:78.96,sessions:443,venues:190},
+  {country:"Switzerland",region:"DACH",whs:false,wh:"N/A",lat:46.82,lng:8.23,sessions:350,venues:172},
+  {country:"Portugal",region:"Southern Europe",whs:true,wh:"MAD",lat:39.40,lng:-8.22,sessions:312,venues:157},
+  {country:"South Africa",region:"MEA",whs:false,wh:"N/A",lat:-30.56,lng:22.94,sessions:312,venues:157},
+  {country:"Poland",region:"Eastern Europe",whs:true,wh:"MAD",lat:51.92,lng:19.15,sessions:309,venues:153},
+  {country:"Denmark",region:"Nordics & Benelux",whs:true,wh:"MAD",lat:56.26,lng:9.50,sessions:236,venues:97},
+  {country:"Ireland",region:"UK & Ireland",whs:true,wh:"MAD",lat:53.41,lng:-8.24,sessions:227,venues:110},
+  {country:"Sweden",region:"Nordics & Benelux",whs:true,wh:"MAD",lat:60.13,lng:18.64,sessions:202,venues:86},
+  {country:"South Korea",region:"Asia",whs:false,wh:"N/A",lat:35.91,lng:127.77,sessions:189,venues:95},
+  {country:"Singapore",region:"Asia",whs:false,wh:"N/A",lat:1.35,lng:103.82,sessions:182,venues:91},
+  {country:"Hungary",region:"Eastern Europe",whs:true,wh:"MAD",lat:47.16,lng:19.50,sessions:176,venues:88},
+  {country:"Greece",region:"Southern Europe",whs:true,wh:"MAD",lat:39.07,lng:21.82,sessions:164,venues:90},
+  {country:"Romania",region:"Eastern Europe",whs:true,wh:"MAD",lat:45.94,lng:24.97,sessions:162,venues:77},
+  {country:"Chile",region:"LATAM",whs:true,wh:"UY",lat:-35.68,lng:-71.54,sessions:144,venues:72},
+  {country:"Lithuania",region:"Baltics",whs:true,wh:"MAD",lat:55.17,lng:23.88,sessions:133,venues:54},
+  {country:"Bulgaria",region:"Eastern Europe",whs:true,wh:"MAD",lat:42.73,lng:25.49,sessions:127,venues:65},
+  {country:"Croatia",region:"Eastern Europe",whs:true,wh:"MAD",lat:45.10,lng:15.20,sessions:122,venues:48},
+  {country:"New Zealand",region:"Oceania",whs:false,wh:"N/A",lat:-40.90,lng:174.89,sessions:118,venues:59},
+  {country:"Norway",region:"Nordics & Benelux",whs:true,wh:"MAD",lat:60.47,lng:8.47,sessions:108,venues:53},
+  {country:"Finland",region:"Nordics & Benelux",whs:true,wh:"MAD",lat:61.92,lng:25.75,sessions:104,venues:50},
+  {country:"United Arab Emirates",region:"MEA",whs:false,wh:"N/A",lat:23.42,lng:53.85,sessions:81,venues:40},
+  {country:"Peru",region:"LATAM",whs:true,wh:"UY",lat:-9.19,lng:-75.02,sessions:77,venues:37},
+  {country:"Dominican Republic",region:"LATAM",whs:false,wh:"N/A",lat:18.74,lng:-70.16,sessions:66,venues:30},
+  {country:"Luxembourg",region:"French Speaking Europe",whs:true,wh:"MAD",lat:49.82,lng:6.13,sessions:64,venues:31},
+  {country:"Czech Republic",region:"Eastern Europe",whs:true,wh:"MAD",lat:49.82,lng:15.47,sessions:53,venues:26},
+  {country:"Uruguay",region:"LATAM",whs:true,wh:"UY",lat:-32.52,lng:-55.77,sessions:53,venues:20},
+  {country:"Hong Kong",region:"Asia",whs:false,wh:"N/A",lat:22.32,lng:114.17,sessions:52,venues:26},
+  {country:"Indonesia",region:"Asia",whs:false,wh:"N/A",lat:-0.79,lng:113.92,sessions:51,venues:27},
+  {country:"Slovenia",region:"Eastern Europe",whs:true,wh:"MAD",lat:46.15,lng:14.99,sessions:44,venues:22},
+  {country:"Morocco",region:"MEA",whs:false,wh:"N/A",lat:31.79,lng:-7.09,sessions:43,venues:21},
+  {country:"Israel",region:"MEA",whs:false,wh:"N/A",lat:31.05,lng:34.85,sessions:38,venues:18},
+  {country:"Malta",region:"Southern Europe",whs:true,wh:"MAD",lat:35.94,lng:14.38,sessions:34,venues:17},
+  {country:"Saudi Arabia",region:"MEA",whs:false,wh:"N/A",lat:23.89,lng:45.08,sessions:34,venues:14},
+  {country:"Türkiye",region:"Southern Europe",whs:false,wh:"N/A",lat:38.96,lng:35.24,sessions:34,venues:17},
+  {country:"Latvia",region:"Baltics",whs:true,wh:"MAD",lat:56.88,lng:24.60,sessions:32,venues:16},
+  {country:"Slovakia",region:"Eastern Europe",whs:true,wh:"MAD",lat:48.67,lng:19.70,sessions:32,venues:16},
+  {country:"Estonia",region:"Baltics",whs:true,wh:"MAD",lat:58.60,lng:25.01,sessions:28,venues:11},
+  {country:"Qatar",region:"MEA",whs:false,wh:"N/A",lat:25.35,lng:51.18,sessions:20,venues:10},
+  {country:"Monaco",region:"French Speaking Europe",whs:true,wh:"MAD",lat:43.74,lng:7.42,sessions:6,venues:3},
+];
+
+const HUBS = {
+  MAD:{color:"#f97316",label:"MAD — Madrid, ES"},
+  KNX:{color:"#3b82f6",label:"KNX — Knoxville, US"},
+  CAN:{color:"#10b981",label:"CAN — Toronto, CA"},
+  UY: {color:"#a855f7",label:"UY — Montevideo, UY"},
+  "N/A":{color:"#ef4444",label:"No WH assigned"},
+};
+
+const NAME_MAP = {
+  "United States of America":"United States",
+  "Czechia":"Czech Republic",
+  "Turkey":"Türkiye",
+};
+
+const NUM_NAME = {4:"Afghanistan",8:"Albania",12:"Algeria",24:"Angola",32:"Argentina",36:"Australia",40:"Austria",50:"Bangladesh",56:"Belgium",68:"Bolivia",76:"Brazil",100:"Bulgaria",124:"Canada",152:"Chile",156:"China",170:"Colombia",191:"Croatia",196:"Cyprus",203:"Czechia",208:"Denmark",214:"Dominican Republic",218:"Ecuador",818:"Egypt",233:"Estonia",246:"Finland",250:"France",276:"Germany",288:"Ghana",300:"Greece",320:"Guatemala",340:"Honduras",348:"Hungary",356:"India",360:"Indonesia",364:"Iran",368:"Iraq",372:"Ireland",376:"Israel",380:"Italy",392:"Japan",400:"Jordan",398:"Kazakhstan",404:"Kenya",414:"Kuwait",428:"Latvia",422:"Lebanon",440:"Lithuania",442:"Luxembourg",484:"Mexico",504:"Morocco",528:"Netherlands",554:"New Zealand",566:"Nigeria",578:"Norway",586:"Pakistan",600:"Paraguay",604:"Peru",608:"Philippines",616:"Poland",620:"Portugal",634:"Qatar",642:"Romania",643:"Russia",682:"Saudi Arabia",688:"Serbia",703:"Slovakia",705:"Slovenia",710:"South Africa",410:"South Korea",724:"Spain",752:"Sweden",756:"Switzerland",792:"Turkey",804:"Ukraine",784:"United Arab Emirates",826:"United Kingdom",840:"United States of America",858:"Uruguay",862:"Venezuela",704:"Vietnam",716:"Zimbabwe",492:"Monaco",470:"Malta",807:"North Macedonia",516:"Namibia",512:"Oman",646:"Rwanda",144:"Sri Lanka",729:"Sudan",795:"Turkmenistan",800:"Uganda",860:"Uzbekistan",894:"Zambia",434:"Libya",466:"Mali",478:"Mauritania",562:"Niger",598:"Papua New Guinea",686:"Senegal",762:"Tajikistan",768:"Togo",780:"Trinidad and Tobago",788:"Tunisia",344:"Hong Kong"};
+
+function resolveName(id){ const raw=NUM_NAME[+id]||''; return NAME_MAP[raw]||raw; }
+
+// ── Computed globals ──────────────────────────────────────────
+const byCountry = {};
+DATA.forEach(d=>byCountry[d.country]=d);
+
+const totalSessions = DATA.reduce((a,d)=>a+d.sessions,0);
+const whSessions    = DATA.filter(d=>d.whs).reduce((a,d)=>a+d.sessions,0);
+const covPct        = Math.round(whSessions/totalSessions*100);
+
+// Header KPIs
+document.getElementById('kSessions').textContent  = (totalSessions/1000).toFixed(1)+'K';
+document.getElementById('kCountries').textContent = DATA.filter(d=>d.sessions>0).length;
+document.getElementById('kHubs').textContent       = Object.keys(HUBS).filter(k=>k!=='N/A').length;
+document.getElementById('kCoverage').textContent  = covPct+'%';
+document.getElementById('covFill').style.width    = covPct+'%';
+
+// Hub list
+const hubListEl = document.getElementById('hubList');
+Object.entries(HUBS).forEach(([k,h])=>{
+  const s = DATA.filter(d=>d.wh===k).reduce((a,d)=>a+d.sessions,0);
+  const p = Math.round(s/totalSessions*100);
+  const row = document.createElement('div'); row.className='hub-row';
+  row.innerHTML=`<div class="hub-dot" style="background:${h.color}"></div>
+    <span class="hub-name">${h.label}</span>
+    <span class="hub-pct">${s>0?p+'%':''}</span>`;
+  hubListEl.appendChild(row);
+});
+
+// Regions
+const regionMap={};
+DATA.forEach(d=>{
+  if(!regionMap[d.region]) regionMap[d.region]={sessions:0,whSessions:0,whs:new Set()};
+  regionMap[d.region].sessions+=d.sessions;
+  if(d.whs){regionMap[d.region].whSessions+=d.sessions; regionMap[d.region].whs.add(d.wh);}
+});
+const regions=Object.entries(regionMap).sort((a,b)=>b[1].sessions-a[1].sessions);
+const maxReg=Math.max(...regions.map(r=>r[1].sessions));
+
+let activeRegion=null;
+
+// Opportunity panel
+const noWhCountries = DATA.filter(d=>!d.whs && d.sessions>0).sort((a,b)=>b.sessions-a.sessions).slice(0,5);
+const oppList = document.getElementById('oppList');
+noWhCountries.forEach((d,i)=>{
+  const pct = Math.round(d.sessions/totalSessions*100*10)/10;
+  const bar = Math.round(d.sessions/noWhCountries[0].sessions*100);
+  const row = document.createElement('div');
+  row.style.cssText='margin-bottom:7px';
+  row.innerHTML=`
+    <div style="display:flex;justify-content:space-between;margin-bottom:2px">
+      <span style="font-size:10px;color:#cbd5e1">${i+1}. ${d.country}</span>
+      <span style="font-size:10px;color:#ef4444;font-weight:600">${d.sessions.toLocaleString()}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px">
+      <div style="flex:1;height:3px;background:#2d3748;border-radius:2px;overflow:hidden">
+        <div style="width:${bar}%;height:100%;background:#ef4444;border-radius:2px"></div>
+      </div>
+      <span style="font-size:9px;color:#64748b;width:28px;text-align:right">${pct}%</span>
+    </div>`;
+  oppList.appendChild(row);
+});
+
+let oppOpen=true;
+function toggleOpportunity(){
+  oppOpen=!oppOpen;
+  document.getElementById('oppDrawer').style.display=oppOpen?'block':'none';
+  document.getElementById('oppChev').textContent=oppOpen?'▼ hide':'▶ show';
+}
+
+// Filter buttons
+const filterWrap=document.getElementById('filterWrap');
+function makeBtn(label, region){
+  const b=document.createElement('button'); b.className='fbtn'+(region===activeRegion?' active':'');
+  b.textContent=label;
+  b.onclick=()=>{ activeRegion=region; document.querySelectorAll('.fbtn').forEach(x=>x.classList.remove('active')); b.classList.add('active'); renderRegions(); updateMap(); };
+  filterWrap.appendChild(b);
+}
+makeBtn('All',null);
+regions.forEach(([name])=>makeBtn(name,name));
+
+function renderRegions(){
+  const el=document.getElementById('regionList'); el.innerHTML='';
+  const toShow=activeRegion?regions.filter(([n])=>n===activeRegion):regions;
+  toShow.forEach(([name,info])=>{
+    const cov=info.sessions>0?Math.round(info.whSessions/info.sessions*100):0;
+    const noWh=info.sessions-info.whSessions>0;
+    const hubTags=[...info.whs].map(h=>`<span class="tag" style="background:${HUBS[h]?.color}22;color:${HUBS[h]?.color};border:1px solid ${HUBS[h]?.color}44">${h}</span>`).join('');
+    const noTag=noWh?`<span class="tag" style="background:#ef444422;color:#ef4444;border:1px solid #ef444444">no-WH</span>`:'';
+
+    // Countries in this region sorted by sessions desc
+    const regionCountries=DATA.filter(d=>d.region===name).sort((a,b)=>b.sessions-a.sessions);
+
+    const wrapper=document.createElement('div');
+
+    const row=document.createElement('div');
+    row.className='rrow'+(activeRegion===name?' active':'');
+    row.innerHTML=`
+      <div class="rrow-head">
+        <span class="rrow-name">${name} <span class="chevron" id="chev-${name.replace(/\W/g,'_')}">▶</span></span>
+        <span class="rrow-sessions">${info.sessions.toLocaleString()}</span>
+      </div>
+      <div class="rrow-tags">${hubTags}${noTag}<span style="font-size:9px;color:#64748b;margin-left:auto">${cov}% WH</span></div>
+      <div class="rrow-bar"><div class="rbar-wh" style="width:${cov}%"></div></div>`;
+
+    const drawer=document.createElement('div');
+    drawer.className='country-drawer';
+    drawer.id='drawer-'+name.replace(/\W/g,'_');
+    regionCountries.forEach(d=>{
+      const col=HUBS[d.wh]?.color||'#ef4444';
+      const cr=document.createElement('div'); cr.className='crow';
+      cr.innerHTML=`
+        <div class="crow-dot" style="background:${col}"></div>
+        <span class="crow-name">${d.country}</span>
+        <span class="crow-sessions">${d.sessions.toLocaleString()}</span>
+        <span class="crow-wh" style="background:${col}22;color:${col};border:1px solid ${col}44">${d.wh}</span>`;
+      drawer.appendChild(cr);
+    });
+
+    let open=false;
+    row.onclick=(e)=>{
+      // region filter on name click, toggle drawer on chevron or anywhere
+      open=!open;
+      drawer.classList.toggle('open',open);
+      const chev=document.getElementById('chev-'+name.replace(/\W/g,'_'));
+      if(chev) chev.style.transform=open?'rotate(90deg)':'';
+      // also filter map
+      activeRegion=open?name:null;
+      document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('active'));
+      [...document.querySelectorAll('.fbtn')].find(b=>b.textContent===(activeRegion||'All'))?.classList.add('active');
+      updateMap();
+    };
+
+    wrapper.appendChild(row);
+    wrapper.appendChild(drawer);
+    el.appendChild(wrapper);
+  });
+}
+renderRegions();
+
+// ── MAP ───────────────────────────────────────────────────────
+function hubColor(d){ if(!d||d.sessions===0) return '#1a2030'; return HUBS[d.wh]?.color||'#ef4444'; }
+function countryOp(d){ if(!d||d.sessions===0) return 0.5; return 0.25+0.75*Math.pow(d.sessions/10012,0.4); }
+
+function updateMap(){
+  d3.selectAll('.country')
+    .attr('fill', function(){ const n=d3.select(this).attr('data-name'); const d=byCountry[n]; return hubColor(d); })
+    .attr('opacity', function(){
+      const n=d3.select(this).attr('data-name'); const d=byCountry[n];
+      if(activeRegion && d && d.region!==activeRegion) return 0.06;
+      return countryOp(d);
+    });
+}
+
+async function loadMap(){
+  const svg=d3.select('#map');
+  const g=svg.append('g');
+  const container=document.getElementById('map-container');
+  const W=container.clientWidth, H=container.clientHeight;
+
+  const proj=d3.geoNaturalEarth1().scale(Math.min(W,H)*0.22).translate([W/2,H/2+H*0.05]);
+  const path=d3.geoPath().projection(proj);
+
+  try{
+    const world=await d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+    const countries=topojson.feature(world,world.objects.countries);
+
+    g.append('path').datum({type:'Sphere'}).attr('d',path).attr('fill','#0d1420');
+    g.append('path').datum(d3.geoGraticule()()).attr('d',path).attr('fill','none').attr('stroke','#1a2535').attr('stroke-width',0.3);
+
+    g.selectAll('.country')
+      .data(countries.features)
+      .join('path')
+      .attr('class','country')
+      .attr('d',path)
+      .attr('data-name',f=>resolveName(f.id))
+      .attr('fill',f=>{ const d=byCountry[resolveName(f.id)]; return hubColor(d); })
+      .attr('opacity',f=>{ const d=byCountry[resolveName(f.id)]; return countryOp(d); })
+      .on('mousemove',function(event,f){
+        const name=resolveName(f.id); const d=byCountry[name];
+        const tt=document.getElementById('tt');
+        tt.style.display='block';
+        tt.style.left=(event.offsetX+14)+'px';
+        tt.style.top=(event.offsetY-10)+'px';
+        const col=d?HUBS[d.wh]?.color||'#ef4444':'#475569';
+        tt.innerHTML=`<div class="tt-name" style="color:${col}">${name||'—'}</div>
+          ${d?`
+          <div class="tt-row"><span class="tt-lbl">Sessions</span><span class="tt-val">${d.sessions.toLocaleString()}</span></div>
+          <div class="tt-row"><span class="tt-lbl">Venues</span><span class="tt-val">${d.venues.toLocaleString()}</span></div>
+          <div class="tt-row"><span class="tt-lbl">Hub</span><span class="tt-val" style="color:${col}">${d.wh}</span></div>
+          <div class="tt-row"><span class="tt-lbl">Region</span><span class="tt-val">${d.region}</span></div>
+          `:`<div class="tt-row"><span class="tt-lbl" style="color:#475569">No CDL data</span></div>`}`;
+      })
+      .on('mouseleave',()=>document.getElementById('tt').style.display='none');
+
+    svg.call(d3.zoom().scaleExtent([1,8]).on('zoom',e=>g.attr('transform',e.transform)));
+
+  }catch(e){
+    container.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#ef4444;font-size:13px">⚠ Could not load map tiles. Check network access.</div>';
+  }
+}
+loadMap();
+</script>
+</body>
+</html>
