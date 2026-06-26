@@ -3,133 +3,167 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CDL WH Footprint</title>
+<title>CDL Warehouse Footprint</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  html,body{width:100%;height:100%;overflow:hidden;font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0}
+
+  /* ── LAYOUT ── */
+  .shell{display:flex;flex-direction:column;height:100vh}
 
   /* HEADER */
-  header{padding:8px 16px;background:#161b27;border-bottom:1px solid #2d3748;display:flex;align-items:center;gap:12px;flex-shrink:0;flex-wrap:wrap}
-  .logo{font-size:12px;font-weight:700;color:#f97316;letter-spacing:2px}
-  .title{font-size:12px;color:#64748b}
-  .kpi-bar{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .kpi{background:#1e2535;border-radius:8px;padding:5px 12px;display:flex;flex-direction:column;align-items:center}
-  .kpi-val{font-size:15px;font-weight:700;line-height:1.2}
-  .kpi-lbl{font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-top:1px}
-  .kpi-cov{background:#1e2535;border:1px solid #f97316;border-radius:8px;padding:5px 14px;display:flex;flex-direction:column;min-width:150px}
-  .cov-row{display:flex;justify-content:space-between;align-items:baseline}
-  .cov-bar{width:100%;height:4px;background:#374151;border-radius:2px;margin-top:4px;overflow:hidden}
+  .hdr{background:#161b27;border-bottom:1px solid #2d3748;padding:10px 16px;flex-shrink:0}
+  .hdr-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .logo{font-size:11px;font-weight:700;color:#f97316;letter-spacing:2px;text-transform:uppercase;background:#f9731618;border:1px solid #f9731640;border-radius:4px;padding:2px 7px}
+  .period{font-size:10px;color:#64748b;letter-spacing:.5px}
+  .kpi-row{display:flex;gap:8px;flex-wrap:wrap}
+  .kpi{background:#1e2535;border-radius:6px;padding:5px 11px;display:flex;flex-direction:column;align-items:center;min-width:70px}
+  .kpi-v{font-size:14px;font-weight:700;line-height:1.2}
+  .kpi-l{font-size:8px;color:#64748b;text-transform:uppercase;letter-spacing:.8px;margin-top:1px;white-space:nowrap}
+  .kpi-cov{background:#1e2535;border:1px solid #f97316;border-radius:6px;padding:5px 12px;display:flex;flex-direction:column;min-width:145px}
+  .cov-top{display:flex;justify-content:space-between;align-items:baseline}
+  .cov-lbl{font-size:8px;color:#64748b;text-transform:uppercase;letter-spacing:.8px}
+  .cov-val{font-size:16px;font-weight:700;color:#f97316}
+  .cov-sub{font-size:8px;color:#94a3b8;margin-top:1px}
+  .cov-bar{width:100%;height:3px;background:#374151;border-radius:2px;margin-top:4px;overflow:hidden}
   .cov-fill{height:100%;background:linear-gradient(90deg,#f97316,#fbbf24);border-radius:2px}
 
-  /* MAIN */
-  .main{display:flex;flex:1;overflow:hidden}
-  #map-container{flex:1;position:relative;background:#0d1420}
-  svg{width:100%;height:100%}
+  /* BODY */
+  .body{display:flex;flex:1;overflow:hidden}
 
   /* MAP */
-  .country{stroke:#1e2535;stroke-width:0.4;cursor:pointer;transition:stroke 0.15s}
-  .country:hover{stroke:#94a3b8;stroke-width:1}
-
-  /* SIDEBAR */
-  .sidebar{width:240px;background:#161b27;border-left:1px solid #2d3748;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
-  .sb-section{padding:10px 12px;border-bottom:1px solid #2d3748;flex-shrink:0}
-  .sb-label{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:#475569;margin-bottom:7px}
-
-  .hub-row{display:flex;align-items:center;gap:7px;margin-bottom:5px}
-  .hub-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
-  .hub-name{font-size:11px;color:#cbd5e1;flex:1}
-  .hub-pct{font-size:10px;color:#64748b}
-
-  .filter-wrap{display:flex;flex-wrap:wrap;gap:4px}
-  .fbtn{padding:3px 8px;border-radius:12px;border:1px solid #374151;background:transparent;color:#94a3b8;font-size:9px;cursor:pointer;transition:all .15s}
-  .fbtn.active{background:#f97316;border-color:#f97316;color:#fff}
-  .fbtn:hover:not(.active){border-color:#f97316;color:#f97316}
-
-  .region-list{flex:1;overflow-y:auto}
-  .region-list::-webkit-scrollbar{width:3px}
-  .region-list::-webkit-scrollbar-thumb{background:#374151;border-radius:2px}
-
-  .rrow{padding:9px 12px;border-bottom:1px solid #1e2535;cursor:pointer;border-left:2px solid transparent;transition:background .15s}
-  .rrow:hover{background:#1e2535}
-  .rrow.active{border-left-color:#f97316;background:#1a2030}
-  .rrow-head{display:flex;justify-content:space-between;margin-bottom:3px}
-  .rrow-name{font-size:11px;font-weight:600;color:#e2e8f0}
-  .rrow-sessions{font-size:11px;color:#f97316;font-weight:600}
-  .rrow-tags{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:4px;align-items:center}
-  .tag{font-size:9px;padding:1px 5px;border-radius:10px}
-  .rrow-bar{height:3px;border-radius:2px;background:#2d3748;overflow:hidden;margin-top:2px}
-  .rbar-wh{height:100%;background:linear-gradient(90deg,#f97316,#fbbf24);border-radius:2px}
-
-  .country-drawer{display:none;background:#12171f;border-top:1px solid #1e2535}
-  .country-drawer.open{display:block}
-  .crow{display:flex;align-items:center;gap:6px;padding:5px 12px 5px 18px;border-bottom:1px solid #1a2030}
-  .crow:last-child{border-bottom:none}
-  .crow-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
-  .crow-name{font-size:10px;color:#94a3b8;flex:1}
-  .crow-sessions{font-size:10px;color:#cbd5e1;font-weight:600;width:42px;text-align:right}
-  .crow-wh{font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px}
-  .chevron{font-size:9px;color:#475569;transition:transform .2s;display:inline-block}
+  #map-wrap{flex:1;position:relative;background:#0a0f1a}
+  #map-wrap svg{width:100%;height:100%}
+  .country{stroke:#0f1117;stroke-width:.4;cursor:pointer;transition:stroke .15s,opacity .2s}
+  .country:hover{stroke:#94a3b8;stroke-width:.8}
 
   /* TOOLTIP */
-  .tt{position:absolute;background:#1e2535;border:1px solid #374151;border-radius:8px;padding:10px 14px;pointer-events:none;font-size:12px;box-shadow:0 4px 20px rgba(0,0,0,.5);display:none;z-index:10;min-width:160px}
-  .tt-name{font-weight:700;font-size:13px;margin-bottom:5px}
-  .tt-row{display:flex;justify-content:space-between;gap:14px;margin-top:3px}
-  .tt-lbl{color:#64748b;font-size:10px}
-  .tt-val{color:#e2e8f0;font-weight:600;font-size:10px}
+  .tt{position:absolute;background:#1e2535ee;border:1px solid #374151;border-radius:8px;padding:9px 13px;pointer-events:none;font-size:11px;box-shadow:0 4px 20px #0006;display:none;z-index:20;min-width:150px}
+  .tt-name{font-weight:700;font-size:12px;margin-bottom:5px}
+  .tt-row{display:flex;justify-content:space-between;gap:12px;margin-top:2px}
+  .tt-l{color:#64748b;font-size:10px}
+  .tt-v{color:#e2e8f0;font-weight:600;font-size:10px}
+
+  /* SIDEBAR */
+  .sb{width:210px;background:#161b27;border-left:1px solid #2d3748;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+  .sb-sec{padding:9px 11px;border-bottom:1px solid #2d3748;flex-shrink:0}
+  .sb-lbl{font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:#475569;margin-bottom:6px}
+
+  /* Hub legend */
+  .hub-row{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+  .hub-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .hub-name{font-size:10px;color:#cbd5e1;flex:1}
+  .hub-pct{font-size:9px;color:#64748b}
+
+  /* Opportunity */
+  .opp-header{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
+  .opp-toggle{font-size:8px;color:#ef4444;font-weight:600}
+
+  /* Region list */
+  .rlist{flex:1;overflow-y:auto}
+  .rlist::-webkit-scrollbar{width:3px}
+  .rlist::-webkit-scrollbar-thumb{background:#374151;border-radius:2px}
+
+  .rrow{border-bottom:1px solid #1e2535;cursor:pointer;border-left:2px solid transparent;transition:background .15s}
+  .rrow:hover{background:#1a2030}
+  .rrow.active{border-left-color:#f97316;background:#1a2030}
+  .rrow-head-wrap{padding:7px 11px 0}
+  .rrow-head{display:flex;justify-content:space-between;margin-bottom:2px}
+  .rrow-name{font-size:10px;font-weight:600;color:#e2e8f0}
+  .rrow-sess{font-size:10px;color:#f97316;font-weight:600}
+  .rrow-tags{display:flex;gap:3px;flex-wrap:wrap;padding:0 11px 3px;align-items:center}
+  .tag{font-size:8px;padding:1px 5px;border-radius:8px}
+  .rrow-bar{height:3px;margin:0 11px 7px;border-radius:2px;background:#2d3748;overflow:hidden}
+  .rbar-wh{height:100%;background:linear-gradient(90deg,#f97316,#fbbf24);border-radius:2px}
+
+  /* Drawer */
+  .drawer{display:none;background:#12171f;border-top:1px solid #1e2535}
+  .drawer.open{display:block}
+  .drow{display:flex;align-items:center;gap:5px;padding:4px 11px 4px 18px;border-bottom:1px solid #1a2030}
+  .drow:last-child{border-bottom:none}
+  .drow-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+  .drow-name{font-size:9px;color:#94a3b8;flex:1}
+  .drow-sess{font-size:9px;color:#cbd5e1;font-weight:600;width:36px;text-align:right}
+  .drow-wh{font-size:8px;padding:1px 4px;border-radius:6px;margin-left:3px}
+  .chevron{font-size:8px;color:#475569;transition:transform .2s;display:inline-block;margin-left:4px}
+
+  /* Opp rows */
+  .orow{margin-bottom:6px}
+  .orow-head{display:flex;justify-content:space-between;margin-bottom:2px}
+  .orow-name{font-size:9px;color:#cbd5e1}
+  .orow-val{font-size:9px;color:#ef4444;font-weight:600}
+  .orow-bar{height:3px;background:#2d3748;border-radius:2px;overflow:hidden}
+  .orow-fill{height:100%;background:#ef4444;border-radius:2px}
 </style>
 </head>
 <body>
+<div class="shell">
 
-<header>
-  <span class="logo">CDL</span>
-  <span class="title">Warehouse Footprint — Last 12 Months</span>
-  <div class="kpi-bar">
-    <div class="kpi"><div class="kpi-val" id="kSessions" style="color:#f97316"></div><div class="kpi-lbl">Total Sessions</div></div>
-    <div class="kpi"><div class="kpi-val" id="kCountries" style="color:#3b82f6"></div><div class="kpi-lbl">Active Countries</div></div>
-    <div class="kpi"><div class="kpi-val" id="kHubs" style="color:#10b981"></div><div class="kpi-lbl">WH Hubs</div></div>
-    <div class="kpi-cov">
-      <div class="cov-row">
-        <span style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:1px">WH Coverage</span>
-        <span class="kpi-val" id="kCoverage" style="color:#f97316;font-size:18px"></span>
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-top">
+      <span class="logo">CDL</span>
+      <span class="period">Warehouse Footprint &nbsp;·&nbsp; H2 2025 – H1 2026</span>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-v" id="kS" style="color:#f97316"></div><div class="kpi-l">Total Sessions</div></div>
+      <div class="kpi"><div class="kpi-v" id="kC" style="color:#3b82f6"></div><div class="kpi-l">Active Countries</div></div>
+      <div class="kpi"><div class="kpi-v" id="kH" style="color:#10b981"></div><div class="kpi-l">WH Hubs</div></div>
+      <div class="kpi-cov">
+        <div class="cov-top">
+          <span class="cov-lbl">WH Coverage</span>
+          <span class="cov-val" id="kCov"></span>
+        </div>
+        <div class="cov-sub">of sessions shipped from a WH</div>
+        <div class="cov-bar"><div class="cov-fill" id="covF"></div></div>
       </div>
-      <div style="font-size:9px;color:#94a3b8;margin-top:1px">of sessions shipped from a WH</div>
-      <div class="cov-bar"><div class="cov-fill" id="covFill"></div></div>
     </div>
   </div>
-</header>
 
-<div class="main">
-  <div id="map-container">
-    <svg id="map"></svg>
-    <div class="tt" id="tt"></div>
-  </div>
-  <div class="sidebar">
-    <div class="sb-section">
-      <div class="sb-label">Hubs</div>
-      <div id="hubList"></div>
+  <!-- BODY -->
+  <div class="body">
+
+    <!-- MAP -->
+    <div id="map-wrap">
+      <svg id="map"></svg>
+      <div class="tt" id="tt"></div>
     </div>
-    <div class="sb-section" style="cursor:pointer;user-select:none" onclick="toggleOpportunity()">
-      <div style="display:flex;align-items:center;justify-content:space-between">
-        <div class="sb-label" style="margin-bottom:0">🎯 WH Opportunity</div>
-        <span style="font-size:9px;color:#ef4444;font-weight:600" id="oppChev">▶ show</span>
+
+    <!-- SIDEBAR -->
+    <div class="sb">
+
+      <!-- Hubs -->
+      <div class="sb-sec">
+        <div class="sb-lbl">Hubs</div>
+        <div id="hubList"></div>
       </div>
-      <div id="oppDrawer" style="display:block;margin-top:8px">
-        <div style="font-size:9px;color:#64748b;margin-bottom:6px">Top countries without WH by sessions</div>
-        <div id="oppList"></div>
+
+      <!-- WH Opportunity -->
+      <div class="sb-sec">
+        <div class="opp-header" onclick="toggleOpp()">
+          <div class="sb-lbl" style="margin-bottom:0">🎯 WH Opportunity</div>
+          <span class="opp-toggle" id="oppToggle">▼ hide</span>
+        </div>
+        <div id="oppDrawer" style="margin-top:7px">
+          <div style="font-size:8px;color:#64748b;margin-bottom:5px">Top countries without WH · by sessions</div>
+          <div id="oppList"></div>
+        </div>
       </div>
+
+      <!-- Regions -->
+      <div class="sb-sec" style="padding-bottom:6px">
+        <div class="sb-lbl" style="margin-bottom:5px">Regions</div>
+        <div style="display:flex;flex-wrap:wrap;gap:3px" id="filterWrap"></div>
+      </div>
+      <div class="rlist" id="rlist"></div>
     </div>
-    <div class="sb-section">
-      <div class="sb-label" style="margin-bottom:6px">Filter by Region</div>
-      <div class="filter-wrap" id="filterWrap"></div>
-    </div>
-    <div class="region-list" id="regionList"></div>
   </div>
 </div>
 
 <script>
-const DATA = [
+const DATA=[
   {country:"United States",region:"North America",whs:true,wh:"KNX",lat:37.09,lng:-95.71,sessions:10012,venues:4969},
   {country:"Germany",region:"DACH",whs:true,wh:"MAD",lat:51.17,lng:10.45,sessions:4615,venues:2165},
   {country:"France",region:"French Speaking Europe",whs:true,wh:"MAD",lat:46.23,lng:2.21,sessions:2879,venues:1434},
@@ -187,191 +221,193 @@ const DATA = [
   {country:"Monaco",region:"French Speaking Europe",whs:true,wh:"MAD",lat:43.74,lng:7.42,sessions:6,venues:3},
 ];
 
-const HUBS = {
-  MAD:{color:"#f97316",label:"MAD — Madrid, ES"},
-  KNX:{color:"#3b82f6",label:"KNX — Knoxville, US"},
-  CAN:{color:"#10b981",label:"CAN — Toronto, CA"},
-  UY: {color:"#a855f7",label:"UY — Montevideo, UY"},
+const HUBS={
+  MAD:{color:"#f97316",label:"MAD — Madrid"},
+  KNX:{color:"#3b82f6",label:"KNX — Knoxville"},
+  CAN:{color:"#10b981",label:"CAN — Toronto"},
+  UY: {color:"#a855f7",label:"UY — Montevideo"},
   "N/A":{color:"#ef4444",label:"No WH assigned"},
 };
 
-const NAME_MAP = {
-  "United States of America":"United States",
-  "Czechia":"Czech Republic",
-  "Turkey":"Türkiye",
-};
+const NAME_MAP={"United States of America":"United States","Czechia":"Czech Republic","Turkey":"Türkiye"};
+const NUM_NAME={4:"Afghanistan",8:"Albania",12:"Algeria",24:"Angola",32:"Argentina",36:"Australia",40:"Austria",50:"Bangladesh",56:"Belgium",68:"Bolivia",76:"Brazil",100:"Bulgaria",124:"Canada",152:"Chile",156:"China",170:"Colombia",191:"Croatia",196:"Cyprus",203:"Czechia",208:"Denmark",214:"Dominican Republic",218:"Ecuador",818:"Egypt",233:"Estonia",246:"Finland",250:"France",276:"Germany",300:"Greece",320:"Guatemala",348:"Hungary",356:"India",360:"Indonesia",364:"Iran",368:"Iraq",372:"Ireland",376:"Israel",380:"Italy",392:"Japan",428:"Latvia",440:"Lithuania",442:"Luxembourg",484:"Mexico",504:"Morocco",528:"Netherlands",554:"New Zealand",566:"Nigeria",578:"Norway",586:"Pakistan",604:"Peru",608:"Philippines",616:"Poland",620:"Portugal",634:"Qatar",642:"Romania",643:"Russia",682:"Saudi Arabia",703:"Slovakia",705:"Slovenia",710:"South Africa",410:"South Korea",724:"Spain",752:"Sweden",756:"Switzerland",792:"Turkey",804:"Ukraine",784:"United Arab Emirates",826:"United Kingdom",840:"United States of America",858:"Uruguay",862:"Venezuela",704:"Vietnam",716:"Zimbabwe",492:"Monaco",470:"Malta",807:"North Macedonia",512:"Oman",646:"Rwanda",144:"Sri Lanka",729:"Sudan",780:"Trinidad and Tobago",788:"Tunisia",344:"Hong Kong",288:"Ghana",324:"Guinea",332:"Haiti",408:"North Korea",434:"Libya",466:"Mali",478:"Mauritania",562:"Niger",598:"Papua New Guinea",686:"Senegal",762:"Tajikistan",768:"Togo",795:"Turkmenistan",800:"Uganda",860:"Uzbekistan",894:"Zambia"};
 
-const NUM_NAME = {4:"Afghanistan",8:"Albania",12:"Algeria",24:"Angola",32:"Argentina",36:"Australia",40:"Austria",50:"Bangladesh",56:"Belgium",68:"Bolivia",76:"Brazil",100:"Bulgaria",124:"Canada",152:"Chile",156:"China",170:"Colombia",191:"Croatia",196:"Cyprus",203:"Czechia",208:"Denmark",214:"Dominican Republic",218:"Ecuador",818:"Egypt",233:"Estonia",246:"Finland",250:"France",276:"Germany",288:"Ghana",300:"Greece",320:"Guatemala",340:"Honduras",348:"Hungary",356:"India",360:"Indonesia",364:"Iran",368:"Iraq",372:"Ireland",376:"Israel",380:"Italy",392:"Japan",400:"Jordan",398:"Kazakhstan",404:"Kenya",414:"Kuwait",428:"Latvia",422:"Lebanon",440:"Lithuania",442:"Luxembourg",484:"Mexico",504:"Morocco",528:"Netherlands",554:"New Zealand",566:"Nigeria",578:"Norway",586:"Pakistan",600:"Paraguay",604:"Peru",608:"Philippines",616:"Poland",620:"Portugal",634:"Qatar",642:"Romania",643:"Russia",682:"Saudi Arabia",688:"Serbia",703:"Slovakia",705:"Slovenia",710:"South Africa",410:"South Korea",724:"Spain",752:"Sweden",756:"Switzerland",792:"Turkey",804:"Ukraine",784:"United Arab Emirates",826:"United Kingdom",840:"United States of America",858:"Uruguay",862:"Venezuela",704:"Vietnam",716:"Zimbabwe",492:"Monaco",470:"Malta",807:"North Macedonia",516:"Namibia",512:"Oman",646:"Rwanda",144:"Sri Lanka",729:"Sudan",795:"Turkmenistan",800:"Uganda",860:"Uzbekistan",894:"Zambia",434:"Libya",466:"Mali",478:"Mauritania",562:"Niger",598:"Papua New Guinea",686:"Senegal",762:"Tajikistan",768:"Togo",780:"Trinidad and Tobago",788:"Tunisia",344:"Hong Kong"};
+function resolveName(id){const raw=NUM_NAME[+id]||'';return NAME_MAP[raw]||raw;}
 
-function resolveName(id){ const raw=NUM_NAME[+id]||''; return NAME_MAP[raw]||raw; }
-
-// ── Computed globals ──────────────────────────────────────────
-const byCountry = {};
+const byCountry={};
 DATA.forEach(d=>byCountry[d.country]=d);
 
-const totalSessions = DATA.reduce((a,d)=>a+d.sessions,0);
-const whSessions    = DATA.filter(d=>d.whs).reduce((a,d)=>a+d.sessions,0);
-const covPct        = Math.round(whSessions/totalSessions*100);
+const totalSessions=DATA.reduce((a,d)=>a+d.sessions,0);
+const whSessions=DATA.filter(d=>d.whs).reduce((a,d)=>a+d.sessions,0);
+const covPct=Math.round(whSessions/totalSessions*100);
 
-// Header KPIs
-document.getElementById('kSessions').textContent  = (totalSessions/1000).toFixed(1)+'K';
-document.getElementById('kCountries').textContent = DATA.filter(d=>d.sessions>0).length;
-document.getElementById('kHubs').textContent       = Object.keys(HUBS).filter(k=>k!=='N/A').length;
-document.getElementById('kCoverage').textContent  = covPct+'%';
-document.getElementById('covFill').style.width    = covPct+'%';
+// Header
+document.getElementById('kS').textContent=(totalSessions/1000).toFixed(1)+'K';
+document.getElementById('kC').textContent=DATA.filter(d=>d.sessions>0).length;
+document.getElementById('kH').textContent=Object.keys(HUBS).filter(k=>k!=='N/A').length;
+document.getElementById('kCov').textContent=covPct+'%';
+document.getElementById('covF').style.width=covPct+'%';
 
 // Hub list
-const hubListEl = document.getElementById('hubList');
+const hubListEl=document.getElementById('hubList');
 Object.entries(HUBS).forEach(([k,h])=>{
-  const s = DATA.filter(d=>d.wh===k).reduce((a,d)=>a+d.sessions,0);
-  const p = Math.round(s/totalSessions*100);
-  const row = document.createElement('div'); row.className='hub-row';
-  row.innerHTML=`<div class="hub-dot" style="background:${h.color}"></div>
-    <span class="hub-name">${h.label}</span>
-    <span class="hub-pct">${s>0?p+'%':''}</span>`;
+  const s=DATA.filter(d=>d.wh===k).reduce((a,d)=>a+d.sessions,0);
+  const p=Math.round(s/totalSessions*100);
+  const row=document.createElement('div');row.className='hub-row';
+  row.innerHTML=`<div class="hub-dot" style="background:${h.color}"></div><span class="hub-name">${h.label}</span><span class="hub-pct">${s>0?p+'%':''}</span>`;
   hubListEl.appendChild(row);
 });
+
+// Opportunity
+const noWh=DATA.filter(d=>!d.whs&&d.sessions>0).sort((a,b)=>b.sessions-a.sessions).slice(0,5);
+const oppEl=document.getElementById('oppList');
+noWh.forEach((d,i)=>{
+  const pct=Math.round(d.sessions/totalSessions*100*10)/10;
+  const bar=Math.round(d.sessions/noWh[0].sessions*100);
+  const row=document.createElement('div');row.className='orow';
+  row.innerHTML=`<div class="orow-head"><span class="orow-name">${i+1}. ${d.country}</span><span class="orow-val">${d.sessions.toLocaleString()}</span></div>
+    <div class="orow-bar"><div class="orow-fill" style="width:${bar}%"></div></div>`;
+  oppEl.appendChild(row);
+});
+let oppOpen=true;
+function toggleOpp(){
+  oppOpen=!oppOpen;
+  document.getElementById('oppDrawer').style.display=oppOpen?'block':'none';
+  document.getElementById('oppToggle').textContent=oppOpen?'▼ hide':'▶ show';
+}
 
 // Regions
 const regionMap={};
 DATA.forEach(d=>{
   if(!regionMap[d.region]) regionMap[d.region]={sessions:0,whSessions:0,whs:new Set()};
   regionMap[d.region].sessions+=d.sessions;
-  if(d.whs){regionMap[d.region].whSessions+=d.sessions; regionMap[d.region].whs.add(d.wh);}
+  if(d.whs){regionMap[d.region].whSessions+=d.sessions;regionMap[d.region].whs.add(d.wh);}
 });
 const regions=Object.entries(regionMap).sort((a,b)=>b[1].sessions-a[1].sessions);
-const maxReg=Math.max(...regions.map(r=>r[1].sessions));
 
 let activeRegion=null;
 
-// Opportunity panel
-const noWhCountries = DATA.filter(d=>!d.whs && d.sessions>0).sort((a,b)=>b.sessions-a.sessions).slice(0,5);
-const oppList = document.getElementById('oppList');
-noWhCountries.forEach((d,i)=>{
-  const pct = Math.round(d.sessions/totalSessions*100*10)/10;
-  const bar = Math.round(d.sessions/noWhCountries[0].sessions*100);
-  const row = document.createElement('div');
-  row.style.cssText='margin-bottom:7px';
-  row.innerHTML=`
-    <div style="display:flex;justify-content:space-between;margin-bottom:2px">
-      <span style="font-size:10px;color:#cbd5e1">${i+1}. ${d.country}</span>
-      <span style="font-size:10px;color:#ef4444;font-weight:600">${d.sessions.toLocaleString()}</span>
-    </div>
-    <div style="display:flex;align-items:center;gap:6px">
-      <div style="flex:1;height:3px;background:#2d3748;border-radius:2px;overflow:hidden">
-        <div style="width:${bar}%;height:100%;background:#ef4444;border-radius:2px"></div>
-      </div>
-      <span style="font-size:9px;color:#64748b;width:28px;text-align:right">${pct}%</span>
-    </div>`;
-  oppList.appendChild(row);
-});
-
-let oppOpen=true;
-function toggleOpportunity(){
-  oppOpen=!oppOpen;
-  document.getElementById('oppDrawer').style.display=oppOpen?'block':'none';
-  document.getElementById('oppChev').textContent=oppOpen?'▼ hide':'▶ show';
-}
-
 // Filter buttons
-const filterWrap=document.getElementById('filterWrap');
-function makeBtn(label, region){
-  const b=document.createElement('button'); b.className='fbtn'+(region===activeRegion?' active':'');
+const fw=document.getElementById('filterWrap');
+function makeBtn(label,region){
+  const b=document.createElement('button');
+  b.style.cssText=`padding:2px 7px;border-radius:10px;border:1px solid;font-size:8px;cursor:pointer;transition:all .15s;background:transparent;border-color:${activeRegion===region?'#f97316':'#374151'};color:${activeRegion===region?'#fff':'#94a3b8'}`;
+  if(activeRegion===region) b.style.background='#f97316';
   b.textContent=label;
-  b.onclick=()=>{ activeRegion=region; document.querySelectorAll('.fbtn').forEach(x=>x.classList.remove('active')); b.classList.add('active'); renderRegions(); updateMap(); };
-  filterWrap.appendChild(b);
+  b.onclick=()=>{activeRegion=region;renderRegions();updateMap();[...fw.children].forEach(x=>{x.style.background='transparent';x.style.borderColor='#374151';x.style.color='#94a3b8'});b.style.background='#f97316';b.style.borderColor='#f97316';b.style.color='#fff';};
+  fw.appendChild(b);
 }
 makeBtn('All',null);
-regions.forEach(([name])=>makeBtn(name,name));
+regions.forEach(([n])=>makeBtn(n.split(' ')[0],n));
 
 function renderRegions(){
-  const el=document.getElementById('regionList'); el.innerHTML='';
-  const toShow=activeRegion?regions.filter(([n])=>n===activeRegion):regions;
-  toShow.forEach(([name,info])=>{
+  const el=document.getElementById('rlist');el.innerHTML='';
+  regions.forEach(([name,info])=>{
     const cov=info.sessions>0?Math.round(info.whSessions/info.sessions*100):0;
-    const noWh=info.sessions-info.whSessions>0;
+    const noWhSess=info.sessions-info.whSessions>0;
     const hubTags=[...info.whs].map(h=>`<span class="tag" style="background:${HUBS[h]?.color}22;color:${HUBS[h]?.color};border:1px solid ${HUBS[h]?.color}44">${h}</span>`).join('');
-    const noTag=noWh?`<span class="tag" style="background:#ef444422;color:#ef4444;border:1px solid #ef444444">no-WH</span>`:'';
+    const noTag=noWhSess?`<span class="tag" style="background:#ef444422;color:#ef4444;border:1px solid #ef444444">no-WH</span>`:'';
 
-    // Countries in this region sorted by sessions desc
     const regionCountries=DATA.filter(d=>d.region===name).sort((a,b)=>b.sessions-a.sessions);
+    const safeId=name.replace(/\W/g,'_');
 
-    const wrapper=document.createElement('div');
+    const wrap=document.createElement('div');
 
     const row=document.createElement('div');
     row.className='rrow'+(activeRegion===name?' active':'');
+
+    const dim=activeRegion&&activeRegion!==name;
+    if(dim) row.style.opacity='0.4';
+
     row.innerHTML=`
-      <div class="rrow-head">
-        <span class="rrow-name">${name} <span class="chevron" id="chev-${name.replace(/\W/g,'_')}">▶</span></span>
-        <span class="rrow-sessions">${info.sessions.toLocaleString()}</span>
+      <div class="rrow-head-wrap">
+        <div class="rrow-head">
+          <span class="rrow-name">${name}<span class="chevron" id="ch-${safeId}">▶</span></span>
+          <span class="rrow-sess">${info.sessions.toLocaleString()}</span>
+        </div>
       </div>
-      <div class="rrow-tags">${hubTags}${noTag}<span style="font-size:9px;color:#64748b;margin-left:auto">${cov}% WH</span></div>
+      <div class="rrow-tags">${hubTags}${noTag}<span style="font-size:8px;color:#64748b;margin-left:auto">${cov}% WH</span></div>
       <div class="rrow-bar"><div class="rbar-wh" style="width:${cov}%"></div></div>`;
 
     const drawer=document.createElement('div');
-    drawer.className='country-drawer';
-    drawer.id='drawer-'+name.replace(/\W/g,'_');
+    drawer.className='drawer';
+    drawer.id='dr-'+safeId;
     regionCountries.forEach(d=>{
       const col=HUBS[d.wh]?.color||'#ef4444';
-      const cr=document.createElement('div'); cr.className='crow';
-      cr.innerHTML=`
-        <div class="crow-dot" style="background:${col}"></div>
-        <span class="crow-name">${d.country}</span>
-        <span class="crow-sessions">${d.sessions.toLocaleString()}</span>
-        <span class="crow-wh" style="background:${col}22;color:${col};border:1px solid ${col}44">${d.wh}</span>`;
+      const cr=document.createElement('div');cr.className='drow';
+      cr.innerHTML=`<div class="drow-dot" style="background:${col}"></div>
+        <span class="drow-name">${d.country}</span>
+        <span class="drow-sess">${d.sessions.toLocaleString()}</span>
+        <span class="drow-wh" style="background:${col}22;color:${col};border:1px solid ${col}44">${d.wh}</span>`;
       drawer.appendChild(cr);
     });
 
     let open=false;
-    row.onclick=(e)=>{
-      // region filter on name click, toggle drawer on chevron or anywhere
+    row.onclick=()=>{
       open=!open;
       drawer.classList.toggle('open',open);
-      const chev=document.getElementById('chev-'+name.replace(/\W/g,'_'));
-      if(chev) chev.style.transform=open?'rotate(90deg)':'';
-      // also filter map
+      const ch=document.getElementById('ch-'+safeId);
+      if(ch) ch.style.transform=open?'rotate(90deg)':'';
       activeRegion=open?name:null;
-      document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('active'));
-      [...document.querySelectorAll('.fbtn')].find(b=>b.textContent===(activeRegion||'All'))?.classList.add('active');
-      updateMap();
+      [...fw.children].forEach(b=>{b.style.background='transparent';b.style.borderColor='#374151';b.style.color='#94a3b8';});
+      const matchBtn=[...fw.children].find(b=>b.textContent===name.split(' ')[0]||(b.textContent==='All'&&!activeRegion));
+      if(matchBtn){matchBtn.style.background='#f97316';matchBtn.style.borderColor='#f97316';matchBtn.style.color='#fff';}
+      updateMap();renderRegions();
     };
 
-    wrapper.appendChild(row);
-    wrapper.appendChild(drawer);
-    el.appendChild(wrapper);
+    wrap.appendChild(row);
+    wrap.appendChild(drawer);
+    el.appendChild(wrap);
   });
 }
 renderRegions();
 
-// ── MAP ───────────────────────────────────────────────────────
-function hubColor(d){ if(!d||d.sessions===0) return '#1a2030'; return HUBS[d.wh]?.color||'#ef4444'; }
-function countryOp(d){ if(!d||d.sessions===0) return 0.5; return 0.25+0.75*Math.pow(d.sessions/10012,0.4); }
+// ── MAP ──────────────────────────────────────────────────────
+function hubColor(d){
+  if(!d||d.sessions===0) return '#151c2c';
+  return HUBS[d.wh]?.color||'#ef4444';
+}
+function countryOp(d,dimmed){
+  if(dimmed) return 0.07;
+  if(!d||d.sessions===0) return 0.55;
+  return 0.22+0.78*Math.pow(d.sessions/10012,0.38);
+}
 
 function updateMap(){
   d3.selectAll('.country')
-    .attr('fill', function(){ const n=d3.select(this).attr('data-name'); const d=byCountry[n]; return hubColor(d); })
-    .attr('opacity', function(){
-      const n=d3.select(this).attr('data-name'); const d=byCountry[n];
-      if(activeRegion && d && d.region!==activeRegion) return 0.06;
-      return countryOp(d);
+    .attr('fill',function(){
+      const n=d3.select(this).attr('data-name');
+      return hubColor(byCountry[n]);
+    })
+    .attr('opacity',function(){
+      const n=d3.select(this).attr('data-name');
+      const d=byCountry[n];
+      const dimmed=!!(activeRegion&&d&&d.region!==activeRegion);
+      const noData=!!(activeRegion&&!d);
+      return countryOp(d, dimmed||noData);
     });
 }
 
 async function loadMap(){
   const svg=d3.select('#map');
   const g=svg.append('g');
-  const container=document.getElementById('map-container');
-  const W=container.clientWidth, H=container.clientHeight;
+  const wrap=document.getElementById('map-wrap');
+  const W=wrap.clientWidth, H=wrap.clientHeight;
 
-  const proj=d3.geoNaturalEarth1().scale(Math.min(W,H)*0.22).translate([W/2,H/2+H*0.05]);
+  const proj=d3.geoNaturalEarth1()
+    .scale(Math.min(W,H)*0.195)
+    .translate([W/2, H/2+H*0.04]);
   const path=d3.geoPath().projection(proj);
 
   try{
     const world=await d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
     const countries=topojson.feature(world,world.objects.countries);
 
-    g.append('path').datum({type:'Sphere'}).attr('d',path).attr('fill','#0d1420');
-    g.append('path').datum(d3.geoGraticule()()).attr('d',path).attr('fill','none').attr('stroke','#1a2535').attr('stroke-width',0.3);
+    // Ocean
+    g.append('path').datum({type:'Sphere'}).attr('d',path).attr('fill','#080e1a');
+    // Graticule
+    g.append('path').datum(d3.geoGraticule()()).attr('d',path)
+      .attr('fill','none').attr('stroke','#161f2e').attr('stroke-width',0.35);
 
     g.selectAll('.country')
       .data(countries.features)
@@ -379,29 +415,30 @@ async function loadMap(){
       .attr('class','country')
       .attr('d',path)
       .attr('data-name',f=>resolveName(f.id))
-      .attr('fill',f=>{ const d=byCountry[resolveName(f.id)]; return hubColor(d); })
-      .attr('opacity',f=>{ const d=byCountry[resolveName(f.id)]; return countryOp(d); })
+      .attr('fill',f=>hubColor(byCountry[resolveName(f.id)]))
+      .attr('opacity',f=>countryOp(byCountry[resolveName(f.id)],false))
       .on('mousemove',function(event,f){
-        const name=resolveName(f.id); const d=byCountry[name];
+        const name=resolveName(f.id);
+        const d=byCountry[name];
         const tt=document.getElementById('tt');
         tt.style.display='block';
         tt.style.left=(event.offsetX+14)+'px';
         tt.style.top=(event.offsetY-10)+'px';
-        const col=d?HUBS[d.wh]?.color||'#ef4444':'#475569';
+        const col=d?(HUBS[d.wh]?.color||'#ef4444'):'#475569';
         tt.innerHTML=`<div class="tt-name" style="color:${col}">${name||'—'}</div>
           ${d?`
-          <div class="tt-row"><span class="tt-lbl">Sessions</span><span class="tt-val">${d.sessions.toLocaleString()}</span></div>
-          <div class="tt-row"><span class="tt-lbl">Venues</span><span class="tt-val">${d.venues.toLocaleString()}</span></div>
-          <div class="tt-row"><span class="tt-lbl">Hub</span><span class="tt-val" style="color:${col}">${d.wh}</span></div>
-          <div class="tt-row"><span class="tt-lbl">Region</span><span class="tt-val">${d.region}</span></div>
-          `:`<div class="tt-row"><span class="tt-lbl" style="color:#475569">No CDL data</span></div>`}`;
+          <div class="tt-row"><span class="tt-l">Sessions</span><span class="tt-v">${d.sessions.toLocaleString()}</span></div>
+          <div class="tt-row"><span class="tt-l">Venues</span><span class="tt-v">${d.venues.toLocaleString()}</span></div>
+          <div class="tt-row"><span class="tt-l">Hub</span><span class="tt-v" style="color:${col}">${d.wh}</span></div>
+          <div class="tt-row"><span class="tt-l">Region</span><span class="tt-v">${d.region}</span></div>
+          `:`<div class="tt-row"><span class="tt-l" style="color:#374151">No CDL data</span></div>`}`;
       })
       .on('mouseleave',()=>document.getElementById('tt').style.display='none');
 
     svg.call(d3.zoom().scaleExtent([1,8]).on('zoom',e=>g.attr('transform',e.transform)));
 
   }catch(e){
-    container.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#ef4444;font-size:13px">⚠ Could not load map tiles. Check network access.</div>';
+    wrap.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#ef4444;font-size:12px">⚠ Map tiles unavailable — check network.</div>';
   }
 }
 loadMap();
